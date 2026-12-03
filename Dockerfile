@@ -1,4 +1,24 @@
-ARG KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.7.5
+ARG KEYCLOAK_VERSION=26.7.5
+ARG KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:${KEYCLOAK_VERSION}
+
+# Provider jars are built inside the image build, so no host Maven is needed.
+# Jars are platform independent: build once on the runner's native platform.
+FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS spis
+ARG KEYCLOAK_VERSION
+WORKDIR /src
+COPY custom-group-attr-mapper custom-group-attr-mapper
+COPY custom-phone-otp-authenticator custom-phone-otp-authenticator
+COPY custom-account-expiry-spi custom-account-expiry-spi
+COPY custom-async-email-spi custom-async-email-spi
+COPY custom-delegated-admin-guard-spi custom-delegated-admin-guard-spi
+COPY custom-password-phrase-policy-spi custom-password-phrase-policy-spi
+COPY custom-failure-logs-event-listener-spi custom-failure-logs-event-listener-spi
+COPY custom-user-onboarding-email-spi custom-user-onboarding-email-spi
+RUN --mount=type=cache,target=/root/.m2 set -eu; \
+    for pom in custom-*/pom.xml; do \
+      mvn -q -B -f "$pom" -Dkeycloak.version="${KEYCLOAK_VERSION}" -DskipTests package; \
+    done; \
+    mkdir /jars; cp custom-*/target/*.jar /jars/
 
 FROM fedora:35 AS build-tools
 RUN dnf install -y jq curl findutils \
@@ -22,15 +42,7 @@ ARG THEME_ASSET_VERSION=dev1
 COPY --from=build-tools /export-libs/* /usr/lib64/
 RUN cp /usr/lib64/jq /usr/local/bin/jq && cp /usr/lib64/curl /usr/local/bin/curl && chmod +x /usr/local/bin/jq /usr/local/bin/curl
 
-# Provider jars are built on host before docker compose up/build.
-COPY custom-group-attr-mapper/target/*.jar /opt/keycloak/providers/
-COPY custom-phone-otp-authenticator/target/*.jar /opt/keycloak/providers/
-COPY custom-account-expiry-spi/target/*.jar /opt/keycloak/providers/
-COPY custom-async-email-spi/target/*.jar /opt/keycloak/providers/
-COPY custom-delegated-admin-guard-spi/target/*.jar /opt/keycloak/providers/
-COPY custom-password-phrase-policy-spi/target/*.jar /opt/keycloak/providers/
-COPY custom-failure-logs-event-listener-spi/target/*.jar /opt/keycloak/providers/
-COPY custom-user-onboarding-email-spi/target/*.jar /opt/keycloak/providers/
+COPY --from=spis /jars/ /opt/keycloak/providers/
 
 # Theme changes are frequent; keep this last before kc build for better cache reuse.
 COPY theme /opt/keycloak/themes

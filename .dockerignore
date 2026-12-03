@@ -12,3 +12,4 @@ keycloak-*.tar.gz
 keycloak-26.5.3
 keycloak-26.5.4
 keycloak-current
+**/target

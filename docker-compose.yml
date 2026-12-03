@@ -18,7 +18,10 @@ services:
       retries: 10
 
   keycloak:
-    build:
+    image: ${VG_SSO_IMAGE:-vg-sso-keycloak:local}
+    # One build definition for every service that runs this image, so the shared tag
+    # always gets the same build args.
+    build: &kc-build
       context: .
       dockerfile: Dockerfile
       args:
@@ -66,9 +69,8 @@ services:
       - ${KC_HOST_LOG_DIR:-./logs/keycloak}:/var/log/keycloak
 
   step1-init:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${VG_SSO_IMAGE:-vg-sso-keycloak:local}
+    build: *kc-build
     container_name: vg-step1-init
     restart: "no"
     depends_on:
@@ -86,9 +88,8 @@ services:
     entrypoint: [ "/bin/bash", "/opt/keycloak/scripts/step1_bootstrap_docker.sh" ]
 
   step2-init:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${VG_SSO_IMAGE:-vg-sso-keycloak:local}
+    build: *kc-build
     container_name: vg-step2-init
     restart: "no"
     depends_on:
@@ -127,9 +128,8 @@ services:
     command: [ "/bin/sh", "-lc", "echo 'STEP2-FGAP: starting FGAP bootstrap' && python /workspace/scripts/step2_fgap_api_setup.py --url http://keycloak:8080 --realm \"$${KC_NEW_REALM_NAME:-org-new-delhi}\" --user \"$${KC_NEW_REALM_ADMIN_USER:-permrealmadmin}\" --password \"$${KC_NEW_REALM_ADMIN_PASSWORD:-StrongPerm@123}\" --marker-file /opt/keycloak/data/.step2-fgap-init-done && echo 'STEP2-FGAP: completed successfully'" ]
 
   step3-init:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${VG_SSO_IMAGE:-vg-sso-keycloak:local}
+    build: *kc-build
     container_name: vg-step3-init
     restart: "no"
     depends_on:
@@ -144,9 +144,8 @@ services:
     entrypoint: [ "/bin/bash", "/opt/keycloak/scripts/step3_claims_config_docker.sh" ]
 
   step4-init:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${VG_SSO_IMAGE:-vg-sso-keycloak:local}
+    build: *kc-build
     container_name: vg-step4-init
     restart: "no"
     depends_on:
@@ -160,9 +159,8 @@ services:
       - keycloak_data:/opt/keycloak/data
     entrypoint: [ "/bin/bash", "/opt/keycloak/scripts/step4_otp_config_docker.sh" ]
   step5-init:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${VG_SSO_IMAGE:-vg-sso-keycloak:local}
+    build: *kc-build
     container_name: vg-step5-init
     restart: "no"
     depends_on:
@@ -179,9 +177,8 @@ services:
     entrypoint: [ "/bin/bash", "/opt/keycloak/scripts/step5_expiry_config_docker.sh" ]
 
   step6-init:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${VG_SSO_IMAGE:-vg-sso-keycloak:local}
+    build: *kc-build
     container_name: vg-step6-init
     restart: "no"
     depends_on:
@@ -215,9 +212,8 @@ services:
     command: [ "/bin/sh", "-lc", "echo 'STEP6-FGAP: starting FGAP setup for client-manager' && python3 /workspace/scripts/step6_fgap_api_setup.py --url http://keycloak:8080 --realm \"$${KC_NEW_REALM_NAME:-org-new-delhi}\" --user \"$${KC_NEW_REALM_ADMIN_USER:-permrealmadmin}\" --password \"$${KC_NEW_REALM_ADMIN_PASSWORD}\" --env \"$$KEYCLOAK_ENV\" --marker-file /opt/keycloak/data/.step6-fgap-init-done && echo 'STEP6-FGAP: completed successfully'" ]
 
   step7-init:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${VG_SSO_IMAGE:-vg-sso-keycloak:local}
+    build: *kc-build
     container_name: vg-step7-init
     restart: "no"
     depends_on:
@@ -251,9 +247,8 @@ services:
     command: [ "/bin/sh", "-lc", "echo 'STEP7-FGAP: starting FGAP setup for delegated-client-admin-base' && python3 /workspace/scripts/step7_fgap_api_setup.py --url http://keycloak:8080 --realm \"$${KC_NEW_REALM_NAME:-org-new-delhi}\" --user \"$${KC_NEW_REALM_ADMIN_USER:-permrealmadmin}\" --password \"$${KC_NEW_REALM_ADMIN_PASSWORD}\" --marker-file /opt/keycloak/data/.step7-fgap-init-done && echo 'STEP7-FGAP: completed successfully'" ]
 
   step8-init:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${VG_SSO_IMAGE:-vg-sso-keycloak:local}
+    build: *kc-build
     container_name: vg-step8-init
     restart: "no"
     depends_on:
@@ -291,9 +286,8 @@ services:
     command: [ "/bin/bash", "/workspace/scripts/step9_audit_archival_setup.sh" ]
 
   step10-init:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${VG_SSO_IMAGE:-vg-sso-keycloak:local}
+    build: *kc-build
     container_name: vg-step10-init
     restart: "no"
     depends_on:

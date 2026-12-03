@@ -28,7 +28,8 @@ help:
 	@echo "  make apply-branding   Apply local branding assets from .local/brand-assets"
 	@echo "  make sync-designations Normalize .local/masters/designations.txt into tracked profile options"
 	@echo "  make dev-reload-spi   Build/copy all SPI JARs into running Keycloak and restart"
-	@echo "  make up               Start full dev stack (docker compose override)"
+	@echo "  make up               Start full dev stack (docker compose override); builds the image, SPIs included"
+	@echo "                       VG_SSO_IMAGE=ghcr.io/drguptavivek/vg_sso:<tag> make up  pulls a published image instead"
 	@echo "  make down             Stop dev stack"
 	@echo "  make reset            Stop and remove volumes (fresh state)"
 	@echo "  make ps               Show service status"
@@ -107,15 +108,13 @@ up:
 	./scripts/ensure_automation_secret.sh
 	./scripts/apply_local_brand_assets.sh
 	./scripts/prepare_host_log_dir.sh
-	$(MAKE) build-spis
-	$(COMPOSE) up -d --build
+	$(if $(VG_SSO_IMAGE),$(COMPOSE) pull keycloak && $(COMPOSE) up -d,$(COMPOSE) up -d --build)
 
 prod-up:
 	./scripts/ensure_automation_secret.sh
 	./scripts/apply_local_brand_assets.sh
 	./scripts/prepare_host_log_dir.sh
-	$(MAKE) build-spis
-	$(COMPOSE_PROD) up -d --build
+	$(if $(VG_SSO_IMAGE),$(COMPOSE_PROD) pull keycloak && $(COMPOSE_PROD) up -d,$(COMPOSE_PROD) up -d --build)
 
 down:
 	$(COMPOSE) down
@@ -252,8 +251,7 @@ upgrade-test-build:
 	./scripts/apply_local_brand_assets.sh
 	./scripts/prepare_host_log_dir.sh
 	mkdir -p logs/keycloak-upgrade-test
-	$(MAKE) build-spis SPI_MVN_ARGS="-Dkeycloak.version=$(UPGRADE_TEST_VERSION)"
-	docker build --build-arg KEYCLOAK_IMAGE=$(UPGRADE_TEST_KEYCLOAK_IMAGE) -t $(UPGRADE_TEST_IMAGE) .
+	docker build --build-arg KEYCLOAK_VERSION=$(UPGRADE_TEST_VERSION) --build-arg KEYCLOAK_IMAGE=$(UPGRADE_TEST_KEYCLOAK_IMAGE) -t $(UPGRADE_TEST_IMAGE) .
 
 upgrade-test-db-copy:
 	$(COMPOSE_UPGRADE_TEST) up -d upgrade-postgres
